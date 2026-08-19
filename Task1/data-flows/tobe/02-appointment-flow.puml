@@ -1,0 +1,34 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных: Запись на приём (To-Be)
+
+Person_Ext(patient, "Пациент")
+Person(admin, "Администратор\nресепшена")
+Person(doc, "Врач")
+
+Container(portal, "Портал пациентов", "Web/Mobile", "Keycloak SSO")
+Container(reception, "Портал ресепшена", "Web", "Keycloak SSO, RBAC: Администратор")
+Container(doc_lk, "Личный кабинет врача", "Web", "Keycloak SSO, ABAC: Врач")
+Container(keycloak, "Keycloak", "IAM", "RBAC + ABAC")
+Container(api_gw, "API Gateway", "APISIX", "Auth, rate limit")
+Container(sched, "Сервис расписания", "Backend", "Тег: PII_INDIRECT")
+ContainerDb(db_sched, "БД записей", "PostgreSQL + TDE", "UUID, дата/время приёма")
+Container(vault, "Vault", "KMS", "Transit Engine")
+Container(siem, "SIEM", "Мониторинг", "Логи аудита")
+
+Rel(admin, reception, "просмотр записей", "OIDC token, TLS")
+Rel(doc, doc_lk, "просмотр записей", "OIDC token, TLS")
+Rel(doc_lk, api_gw, "просмотр записей к врачу", "ABAC: врач видит только свои записи")
+
+Rel(patient, portal, "Выбор врача и времени", "OIDC token, TLS")
+Rel(portal, keycloak, "Auth", "OIDC")
+Rel(portal, api_gw, "Запрос на запись", "mTLS, OAuth2")
+Rel(api_gw, sched, "Создание записи", "OPA policy check")
+Rel(sched, vault, "encrypt/decrypt", "Телефон для уведомления\n(column-level encrypted)")
+Rel(sched, db_sched, "Сохранение записи", "UUID, TDE")
+Rel(reception, api_gw, "Просмотр записей", "RBAC: Администратор\nвидит только PII_INDIRECT")
+Rel(sched, siem, "Лог", "Audit: appointment created/viewed")
+
+@enduml

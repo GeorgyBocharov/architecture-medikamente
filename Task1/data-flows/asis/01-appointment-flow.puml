@@ -1,0 +1,21 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных клиентов при записи на прием
+
+
+skinparam arrow {
+    LineThickness 2
+}
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+Person(admin, "Администратор")
+ContainerDb(journal, "Файлы записей")
+
+Rel(patient, admin, "Данные для записи", "ФИО, дата приема")
+Rel(admin, journal, "Внесение данных в журнал", "ФИО, дата приема")
+Rel(journal, doc, "Чтение данных пациентов на запись", "ФИО, дата приема")
+
+@enduml

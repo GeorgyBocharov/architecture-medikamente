@@ -1,0 +1,27 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных Регистрация пациента (To-Be)
+
+
+Person_Ext(patient, "Пациент")
+Container(portal, "Портал пациентов", "Web/Mobile", "Keycloak SSO (OIDC)")
+Container(keycloak, "Keycloak", "IAM", "RBAC + ABAC, UMA policies")
+Container(api_gw, "API Gateway", "APISIX", "Auth, rate limit, schema validation")
+Container(crm, "CRM", "Сервис", "Тегирование PII_DIRECT, PII_INDIRECT")
+ContainerDb(db_pii, "БД PII", "PostgreSQL + TDE", "UUID, ФИО, контакты (column-level encrypted)")
+Container(vault, "HashiCorp Vault", "KMS", "Transit Engine\nКлючи шифрования")
+Container(atlas, "Apache Atlas", "Data Catalog", "Тегирование, lineage")
+Container(siem, "SIEM (ELK)", "Мониторинг", "Логи аудита доступа")
+
+Rel(patient, portal, "Ввод данных регистрации", "ФИО, дата рождения, контакты\n[PII_DIRECT, PII_INDIRECT] через TLS")
+Rel(portal, keycloak, "Аутентификация", "OIDC token")
+Rel(portal, api_gw, "Отправка данных", "REST API, mTLS, OAuth2 token")
+Rel(api_gw, crm, "Маршрутизация запроса", "Проверка политик OPA")
+Rel(crm, atlas, "Регистрация метаданных", "Теги: PII_DIRECT, PII_INDIRECT")
+Rel(crm, vault, "encrypt(PII fields)", "Plaintext → ciphertext\nКлючи не покидают Vault")
+Rel(crm, db_pii, "Сохранение PII", "UUID + ciphertext\nColumn-level encrypted")
+Rel(crm, siem, "Лог операции", "Audit: create patient PII")
+
+@enduml

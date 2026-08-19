@@ -1,0 +1,36 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+
+title Поток данных: Оплата (To-Be)
+
+
+Person_Ext(patient, "Пациент")
+Person(cassier, "Кассир")
+Person(bookkeeper, "Бухгалтер")
+Person(warehousekeeper, "Сотрудник склада")
+
+Container(portal, "Портал оплаты", "Web/Kiosk", "Keycloak SSO")
+Container(pay_gw, "Платёжный шлюз", "Backend", "Тег: FINANCIAL")
+Container(api_gw, "API Gateway", "APISIX", "Auth, rate limit")
+System(kkm, "ККМ", "Касса")
+System(onecb, "1С Бухгалтерия", "Шифрование БД")
+System(onecw, "1С Торговля и Склад", "Шифрование БД")
+ContainerDb(onecdb, "Файлы 1С", "Шифрованное хранилище", "TDE + encrypted backup")
+Container(siem, "SIEM", "Мониторинг", "Аудит фин. операций")
+
+Rel(cassier, portal, "Проведение платежа")
+Rel(patient, portal, "Оплата", "TLS, 3DS")
+Rel(portal, api_gw, "Платёж", "mTLS, OAuth2")
+Rel(api_gw, pay_gw, "Обработка платежа", "Тег: FINANCIAL")
+Rel(pay_gw, kkm, "Регистрация чека", "mTLS")
+Rel(kkm, onecb, "Данные об оплате", "Шифрованный канал")
+Rel(onecb, onecw, "Списание ТМЦ", "mTLS")
+BiRel(onecb, onecdb, "Чтение/запись", "TDE + encrypted backup")
+BiRel(onecw, onecdb, "Чтение/запись", "TDE + encrypted backup")
+Rel(onecb, bookkeeper, "Отчёты", "RBAC: Бухгалтер")
+Rel(pay_gw, siem, "Лог транзакции", "Audit: payment processed")
+BiRel(onecw, warehousekeeper, "просмотр/редактирование остатков на складе")
+
+@enduml
