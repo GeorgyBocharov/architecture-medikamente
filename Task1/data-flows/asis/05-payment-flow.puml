@@ -1,0 +1,34 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+left to right direction
+
+title Поток данных при оплате
+
+
+skinparam arrow {
+    LineThickness 2
+}
+
+Person_Ext(patient, "Пациент")
+Person(cassier, "Кассир")
+Person(bookkeeper, "Бухгалтер")
+Person(warehouse, "Сотрудник склада")
+
+System(kkm, "Касса")
+System(onecb, "1С Бухгалтерия")
+System(onecw, "1С Торговля и Склад")
+ContainerDb(onecdb, "Файлы 1С", "папка с файлами")
+
+Rel(patient, cassier, "Оплата")
+Rel(cassier, kkm, "данные об успешной оплате")
+Rel(kkm, onecb, "данные об успешной оплате")
+Rel(onecb, onecw, "списание товаров со склада")
+BiRel(onecb, onecdb, "сохранение/чтение бухгалтерии")
+BiRel(onecw, onecdb, "сохранение/чтение остатков на складе")
+
+Rel(onecb, bookkeeper, "Отчеты, бухгалтерские документы")
+BiRel(onecw, warehouse, "Чтение/обновление данных об остатках на складе")
+
+@enduml

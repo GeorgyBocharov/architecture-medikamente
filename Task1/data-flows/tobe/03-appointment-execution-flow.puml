@@ -1,0 +1,36 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных: Проведение приёма (To-Be)
+
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+
+Container(portal, "Портал пациентов", "Web/Mobile", "Keycloak SSO")
+Container(portal_doc, "Портал врача", "Web", "Keycloak SSO, RBAC: Врач")
+Container(keycloak, "Keycloak", "IAM", "ABAC: только свои пациенты")
+Container(api_gw, "API Gateway", "APISIX", "Auth, OPA enforcement")
+Container(emr, "Сервис мед. карт", "Backend", "Тег: PHI")
+ContainerDb(db_phi, "БД мед. данных", "PostgreSQL + TDE", "UUID, диагнозы, история\nColumn-level encrypted")
+ContainerDb(db_lab, "БД анализов", "PostgreSQL + TDE", "UUID, результаты\nColumn-level encrypted")
+Container(vault, "Vault", "KMS", "Transit Engine")
+Container(atlas, "Apache Atlas", "Catalog", "Тег: PHI, lineage")
+Container(siem, "SIEM", "Мониторинг", "Аудит доступа к PHI")
+
+Rel(doc, portal_doc, "Авторизация", "OIDC, RBAC: Врач")
+Rel(portal_doc, keycloak, "Auth + ABAC check", "Врач → свои пациенты")
+Rel(portal_doc, api_gw, "Запрос мед. карты", "mTLS, OAuth2")
+Rel(api_gw, emr, "Чтение/запись мед. данных", "OPA: ABAC policy")
+Rel(emr, vault, "encrypt/decrypt PHI", "Ключи не покидают Vault")
+Rel(emr, db_phi, "Чтение истории, запись приёма", "UUID + ciphertext\nTDE, column-level\nТег: PHI")
+Rel(db_lab, emr, "Чтение анализов", "По UUID")
+Rel(emr, atlas, "Lineage", "PHI accessed by Врач")
+Rel(emr, siem, "Лог доступа к PHI", "Audit: doctor_id, patient_uuid, action")
+Rel(patient, portal, "Просмотр результата приема и анализов", "OIDC token, TLS")
+Rel(portal, api_gw, "Просмотр результата приема и анализов", "OIDC token, TLS")
+Rel(portal, keycloak, "Auth + ABAC check", "Пациент -> свои мед. даные")
+
+
+@enduml

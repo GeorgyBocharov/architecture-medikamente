@@ -1,0 +1,23 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+left to right direction
+
+title Поток данных при сдаче анализов
+
+
+skinparam arrow {
+    LineThickness 2
+}
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+System_Ext(lab, "Лаборатория")
+ContainerDb(analisys, "Данные анализов", "папка c excel файлами")
+
+Rel(patient, lab, "Биоматериалы")
+Rel(lab, analisys, "Результаты анализов", "Медицинские данные")
+Rel(analisys, doc, "Чтение результатов анализа пациента", "Медицинские данные")
+
+@enduml

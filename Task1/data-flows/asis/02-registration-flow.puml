@@ -1,0 +1,19 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных клиентов при регистрации
+
+
+skinparam arrow {
+    LineThickness 2
+}
+
+Person_Ext(patient, "Пациент")
+Person(admin, "Администратор")
+ContainerDb(journal, "Расширенные данные пациентов", "папка c excel файлами")
+
+Rel(patient, admin, "Расширенные данные пациента", "Личные данные, данные о работе, история болезней")
+Rel(admin, journal, "Внесение полных данных пациента", "Личные данные, данные о работе, история болезней")
+
+@enduml

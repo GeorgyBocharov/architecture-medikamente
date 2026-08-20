@@ -1,0 +1,27 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных: Подготовка данных для BI/ML/AI (To-Be)
+
+
+ContainerDb(db_phi, "БД мед. данных", "PostgreSQL + TDE", "UUID, PHI (column-level encrypted)")
+ContainerDb(db_pii, "БД PII", "PostgreSQL + TDE", "UUID, PII (column-level encrypted)")
+ContainerDb(db_analysis, "БД Анализов", "PostgreSQL + TDE", "UUID, PII (column-level encrypted)")
+Container(airflow, "Airflow", "DAG Scheduler", "ETL пайплайн")
+Container(anon, "Сервис обезличивания", "Backend", "Маскирование, агрегация\nУдаление PII_DIRECT, PII_INDIRECT")
+ContainerDb(clickhouse, "ClickHouse", "Columnar DB", "Только ANONYMIZED данные")
+Container(bi, "BI / ML / AI", "Аналитика", "Grafana, Jupyter, LLM")
+Container(atlas, "Apache Atlas", "Catalog", "Lineage: PHI → ANONYMIZED")
+Container(siem, "SIEM", "Мониторинг", "Аудит доступа к аналитике")
+
+Rel(db_analysis, airflow, "Чтение Данных анализов", "Service account, mTLS")
+Rel(db_phi, airflow, "Чтение PHI (по расписанию)", "Service account, mTLS")
+Rel(db_pii, airflow, "Чтение PII (только UUID)", "Минимизация: только ID для агрегации")
+Rel(airflow, anon, "Передача данных", "Внутренний канал")
+Rel(anon, clickhouse, "Загрузка обезличенных данных", "Тег: ANONYMIZED\nНет PII, нет PHI")
+Rel(clickhouse, bi, "Аналитические запросы", "RBAC: Аналитик\nТолько агрегированные данные")
+Rel(anon, atlas, "Lineage", "PHI → ANONYMIZED transformation")
+Rel(airflow, siem, "Лог ETL", "Audit: DAG run, rows processed")
+
+@enduml

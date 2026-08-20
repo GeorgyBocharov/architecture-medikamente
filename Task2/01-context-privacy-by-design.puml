@@ -1,0 +1,36 @@
+@startuml
+!include <c4/C4_Context.puml>
+
+title C4 Context: Медикаменте — Целевое состояние (To-Be)\nPrivacy by Design
+
+Person_Ext(patient, "Пациент", "Запись на приём, просмотр анализов,\nоплата, отзыв согласия на ПДн")
+Person(doc, "Врач", "Ведение приёма,\nмед. карты, анализы")
+Person(reception, "Администратор ресепшена", "Регистрация пациентов,\nуправление записями")
+Person(cashier, "Кассир", "Проведение платежей")
+Person(bookkeeper, "Бухгалтер", "Финансовые отчёты")
+Person(warehouse, "Сотрудник склада", "Учёт ТМЦ")
+Person(analyst, "Аналитик данных", "BI/ML/AI —\nтолько обезличенные данные")
+Person(sec_officer, "Сотрудник ИБ", "Мониторинг аудита,\nрасследование инцидентов")
+
+System_Ext(lab, "Лаборатория", "Внешняя API")
+System_Ext(kkm, "ККМ", "Контрольно-кассовая машина")
+System_Ext(onec_b, "1С Бухгалтерия", "Учёт денежных средств")
+System_Ext(onec_w, "1С Торговля и Склад", "Учёт ТМЦ")
+
+System(medikamente, "Медикаменте", "Медицинская платформа\nPrivacy by Design:\n• RBAC + ABAC (Keycloak + OPA)\n• Шифрование at-rest (TDE + Vault)\n• Тегирование и lineage (Atlas)\n• Аудит и мониторинг (SIEM)\n• Обезличивание для аналитики\n• Consent Management (152-ФЗ)\n• Data Retention (автоудаление)")
+
+Rel(patient, medikamente, "Запись, анализы, оплата,\nотзыв согласия на ПДн")
+Rel(doc, medikamente, "Ведение приёма, мед. карты")
+Rel(reception, medikamente, "Регистрация, управление записями")
+Rel(cashier, medikamente, "Проведение платежей")
+Rel(bookkeeper, medikamente, "Финансовые отчёты")
+Rel(warehouse, medikamente, "Учёт ТМЦ")
+Rel(analyst, medikamente, "Аналитика (только ANONYMIZED)")
+Rel(sec_officer, medikamente, "Мониторинг, аудит инцидентов")
+
+Rel(medikamente, lab, "Результаты анализов", "mTLS, API key")
+Rel(medikamente, kkm, "Регистрация чеков", "mTLS")
+Rel(medikamente, onec_b, "Данные об оплате", "Шифрованный канал")
+Rel(medikamente, onec_w, "Списание ТМЦ", "mTLS")
+
+@enduml

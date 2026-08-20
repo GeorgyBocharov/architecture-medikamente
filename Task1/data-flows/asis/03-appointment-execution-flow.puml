@@ -1,0 +1,21 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title Поток данных при приеме Врача
+
+
+skinparam arrow {
+    LineThickness 2
+}
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+ContainerDb(journal, "Медецинские данные", "папка c excel файлами")
+ContainerDb(analisys, "Данные анализов", "папка c excel файлами")
+
+Rel(doc, patient, "Назначений по результату приема", "Данные на бумаге/справке")
+Rel(analisys, doc, "Чтение результатов анализа пациента", "Медицинские данные")
+BiRel(doc, journal, "Чтение истории предыдущих приемов, фиксация текущего приема", "Медицинские данные")
+
+@enduml

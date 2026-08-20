@@ -1,0 +1,40 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+
+title Поток данных: Анализы + API лаборатории (To-Be)
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+System_Ext(lab, "Лаборатория\n(внешняя)")
+
+Container(portal, "Портал пациентов", "Web/Mobile", "Keycloak SSO")
+Container(api_gw, "API Gateway", "APISIX", "mTLS к лаборатории,\nOAuth2 для клиентов")
+ContainerDb(db_lab, "БД анализов", "PostgreSQL + TDE", "UUID, результаты\nColumn-level encrypted\nТег: PHI")
+Container(vault, "Vault", "KMS", "Transit Engine")
+Container(nifi, "Apache NiFi", "Data Flow", "Маршрутизация, lineage")
+Container(siem, "SIEM", "Мониторинг", "Аудит API-вызовов")
+Container(emr, "Сервис мед. карт", "Backend", "Тег: PHI")
+Container(keycloak, "Keycloak", "IAM", "ABAC: только свои пациенты")
+Container(portal_doc, "Портал врача", "Web", "Keycloak SSO, RBAC: Врач")
+
+
+Rel(lab, api_gw, "Результаты по API", "mTLS, API key,\nschema validation")
+Rel(emr, db_lab, "Сохранение результатов", "UUID + ciphertext\nTDE, column-level\nТег: PHI")
+Rel(emr, nifi, "Поток данных", "Lineage: lab → БД анализов")
+Rel(emr, siem, "Лог API-вызова", "Audit: lab_result received")
+Rel(emr, vault, "encrypt/decrypt PHI", "Ключи не покидают Vault")
+
+Rel(patient, portal, "Просмотр результата приема и анализов", "OIDC token, TLS")
+Rel(portal, api_gw, "Просмотр результата приема и анализов", "OIDC token, TLS")
+Rel(portal, keycloak, "Auth + ABAC check", "Пациент -> свои мед. даные")
+
+
+Rel(doc, portal_doc, "Авторизация", "OIDC, RBAC: Врач")
+Rel(portal_doc, keycloak, "Auth + ABAC check", "Врач → анализы своих пациентов")
+Rel(portal_doc, api_gw, "Запрос мед. карты", "mTLS, OAuth2")
+Rel(api_gw, emr, "Просмотр результата приема и анализов", "OPA: ABAC policy")
+
+
+@enduml
