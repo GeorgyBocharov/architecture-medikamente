@@ -1,0 +1,132 @@
+@startuml
+!include <c4/C4_Container.puml>
+!include <c4/C4_Context.puml>
+
+title C4 Container: Медикаменте — Целевая архитектура с Privacy by Design
+
+Person_Ext(patient, "Пациент")
+Person(doc, "Врач")
+Person(reception, "Администратор ресепшена")
+Person(cashier, "Кассир")
+Person(bookkeeper, "Бухгалтер")
+Person(warehouse, "Сотрудник склада")
+Person(analyst, "Аналитик данных")
+Person(sec_officer, "Сотрудник ИБ")
+
+System_Ext(lab, "Лаборатория", "Внешняя API")
+System_Ext(kkm, "ККМ", "Касса")
+System_Ext(onec_b, "1С Бухгалтерия", "Шифрование БД")
+System_Ext(onec_w, "1С Торговля и Склад", "Шифрование БД")
+
+System_Boundary(medikamente, "Медикаменте") {
+
+  ' ── Frontend ──
+  Container(portal_patient, "Портал пациентов", "Web/Mobile", "Keycloak SSO (OIDC)")
+  Container(portal_reception, "Портал ресепшена", "Web", "RBAC: Администратор")
+  Container(portal_doc, "Портал врача", "Web", "RBAC: Врач\nABAC: свои пациенты")
+  Container(portal_pay, "Портал оплаты", "Web/Kiosk", "Keycloak SSO")
+
+  ' ── API / Auth ──
+  Container(api_gw, "API Gateway", "APISIX", "Auth, rate limit,\nschema validation")
+  Container(keycloak, "Keycloak", "IAM", "RBAC + ABAC, SSO, OIDC")
+  Container(opa, "OPA", "Policy Engine", "ABAC enforcement")
+
+  ' ── Backend services ──
+  Container(crm, "CRM", "Backend", "Тег: PII_DIRECT, PII_INDIRECT")
+  Container(sched, "Сервис расписания", "Backend", "Тег: PII_INDIRECT")
+  Container(emr, "Сервис мед. карт", "Backend", "Тег: PHI")
+  Container(pay_gw, "Платёжный шлюз", "Backend", "Тег: FINANCIAL")
+  Container(lab_int, "Интеграция с лаб.", "Backend", "mTLS, API key")
+
+  ' ── Data storage ──
+  ContainerDb(db_pii, "БД PII", "PostgreSQL + TDE", "UUID, PII (encrypted)")
+  ContainerDb(db_phi, "БД мед. данных", "PostgreSQL + TDE", "UUID, PHI (encrypted)")
+  ContainerDb(db_sched, "БД записей", "PostgreSQL + TDE", "UUID, расписание")
+  ContainerDb(db_lab, "БД анализов", "PostgreSQL + TDE", "UUID, результаты (encrypted)")
+  ContainerDb(onec_files, "Файлы 1С", "Encrypted storage", "TDE + backup encryption")
+
+  ' ── Privacy by Design (новые блоки) ──
+  Container(vault, "Vault", "KMS", "Transit Engine\nКлючи не покидают Vault")
+  Container(atlas, "Apache Atlas", "Data Catalog", "Тегирование, lineage")
+  Container(siem, "SIEM", "ELK/Wazuh", "Аудит, anomaly detection")
+  Container(consent, "Consent Manager", "Backend", "Учёт согласий 152-ФЗ\nотзыв, right-to-be-forgotten")
+  Container(retention, "Data Retention", "Backend", "Автоудаление по сроку")
+
+  ' ── Аналитический слой (Privacy by Design) ──
+  Container(airflow, "Airflow", "DAG Scheduler", "ETL пайплайн")
+  Container(anon, "Сервис обезличивания", "Backend", "Маскирование, агрегация\nУдаление PII_DIRECT, PII_INDIRECT")
+  ContainerDb(clickhouse, "ClickHouse", "Columnar DB", "Только ANONYMIZED\nнет PII, нет PHI")
+  Container(bi, "BI / ML / AI", "Grafana, Jupyter, LLM", "Только агрегированные данные")
+}
+
+' ── Пользователи → Порталы ──
+Rel(patient, portal_patient, "Запись, анализы, оплата")
+Rel(doc, portal_doc, "Ведение приёма")
+Rel(reception, portal_reception, "Регистрация, записи")
+Rel(cashier, portal_pay, "Платежи")
+Rel(bookkeeper, portal_pay, "Финансовые отчёты")
+Rel(warehouse, portal_pay, "Учёт ТМЦ")
+Rel(analyst, bi, "Аналитика")
+Rel(sec_officer, siem, "Мониторинг")
+
+' ── Порталы → API Gateway ──
+Rel(portal_patient, api_gw, "API запросы", "mTLS, OAuth2")
+Rel(portal_reception, api_gw, "API запросы", "mTLS, OAuth2")
+Rel(portal_doc, api_gw, "API запросы", "mTLS, OAuth2")
+Rel(portal_pay, api_gw, "Платёж", "mTLS, OAuth2")
+
+' ── Auth ──
+Rel(portal_patient, keycloak, "OIDC", "TLS")
+Rel(portal_doc, keycloak, "OIDC + ABAC", "TLS")
+Rel(portal_reception, keycloak, "OIDC + RBAC", "TLS")
+Rel(api_gw, opa, "Policy check", "ABAC enforcement")
+
+' ── API Gateway → Backend ──
+Rel(api_gw, crm, "CRM операции")
+Rel(api_gw, sched, "Расписание")
+Rel(api_gw, emr, "Мед. карты")
+Rel(api_gw, pay_gw, "Платежи")
+
+' ── Backend → DB ──
+Rel(crm, db_pii, "Чтение/запись PII", "UUID + ciphertext")
+Rel(sched, db_sched, "Чтение/запись", "UUID, TDE")
+Rel(emr, db_phi, "Чтение/запись PHI", "UUID + ciphertext")
+Rel(emr, db_lab, "Чтение анализов", "UUID")
+Rel(lab_int, db_lab, "Запись результатов", "UUID + ciphertext")
+Rel(pay_gw, onec_files, "Чтение/запись", "TDE")
+
+' ── Privacy by Design: шифрование ──
+Rel(crm, vault, "encrypt/decrypt PII", "Ключи в Vault")
+Rel(emr, vault, "encrypt/decrypt PHI", "Ключи в Vault")
+
+' ── Privacy by Design: тегирование и lineage ──
+Rel(crm, atlas, "Теги PII", "Lineage")
+Rel(emr, atlas, "Теги PHI", "Lineage")
+
+' ── Privacy by Design: согласия и удаление ──
+Rel(crm, consent, "Проверка согласия", "152-ФЗ")
+Rel(consent, retention, "Триггер удаления", "Right-to-be-forgotten")
+
+' ── Privacy by Design: аудит ──
+Rel(api_gw, siem, "Аудит API", "Audit log")
+Rel(crm, siem, "Аудит PII", "Audit log")
+Rel(emr, siem, "Аудит PHI", "Audit log")
+Rel(pay_gw, siem, "Аудит платежей", "Audit log")
+
+' ── Аналитический слой (Privacy by Design) ──
+Rel(db_phi, airflow, "Чтение PHI", "Service account, mTLS")
+Rel(db_pii, airflow, "Чтение UUID", "Минимизация: только ID")
+Rel(db_lab, airflow, "Чтение анализов", "Service account, mTLS")
+Rel(airflow, anon, "Передача данных", "Внутренний канал")
+Rel(anon, clickhouse, "Загрузка ANONYMIZED", "Нет PII/PHI")
+Rel(clickhouse, bi, "Аналитические запросы", "RBAC: Аналитик")
+Rel(anon, atlas, "Lineage", "PHI → ANONYMIZED")
+Rel(airflow, siem, "Лог ETL", "Audit")
+
+' ── Внешние системы ──
+Rel(lab, lab_int, "Результаты по API", "mTLS, API key")
+Rel(pay_gw, kkm, "Регистрация чека", "mTLS")
+Rel(pay_gw, onec_b, "Данные об оплате", "Шифрованный канал")
+Rel(onec_b, onec_w, "Списание ТМЦ", "mTLS")
+
+@enduml
